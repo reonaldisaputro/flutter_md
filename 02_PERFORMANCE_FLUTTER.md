@@ -38,7 +38,7 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         actions: [CartBadge(count: _cartCount)],
       ),
-      body: _isLoading ? const LoadingWidget() : const BengkelList(),
+      body: _isLoading ? const LoadingWidget() : const ProductList(),
     );
   }
 }
@@ -87,7 +87,7 @@ class _HeaderWidget extends StatelessWidget {
       children: [
         Icon(Icons.garage, size: 48),
         SizedBox(height: 8),
-        Text('Bengkelin', style: TextStyle(fontSize: 24)),
+        Text('Product', style: TextStyle(fontSize: 24)),
       ],
     );
   }
@@ -105,7 +105,7 @@ Widget build(BuildContext context) {
       // 50 baris header
       // 80 baris search bar
       // 100 baris filter chips
-      // 200 baris list bengkel
+      // 200 baris list Product
       // dst...
     ],
   );
@@ -119,7 +119,7 @@ Widget build(BuildContext context) {
       const HomeHeader(),        // file: widget/home_header.dart
       const SearchBar(),         // file: widget/search_bar.dart
       const FilterChips(),       // file: widget/filter_chips.dart
-      BengkelList(data: _data),  // non-const karena dapat data dinamis
+      ProductList(data: _data),  // non-const karena dapat data dinamis
     ],
   );
 }
@@ -132,7 +132,7 @@ Widget build(BuildContext context) {
 ```dart
 // ❌ HARAM untuk list panjang — render semua item sekaligus
 ListView(
-  children: bengkelList.map((b) => BengkelCard(bengkel: b)).toList(),
+  children: productList.map((b) => ProductCard(bengkel: b)).toList(),
 )
 
 // ❌ HARAM — Column di dalam SingleChildScrollView untuk data dinamis
@@ -144,17 +144,17 @@ SingleChildScrollView(
 
 // ✅ WAJIB untuk list dinamis — lazy render
 ListView.builder(
-  itemCount: bengkelList.length,
-  itemBuilder: (context, index) => BengkelCard(bengkel: bengkelList[index]),
+  itemCount: productList.length,
+  itemBuilder: (context, index) => ProductCard(bengkel: productList[index]),
 )
 
 // ✅ Untuk list dengan header/footer
 ListView.builder(
-  itemCount: bengkelList.length + 2, // +header +footer
+  itemCount: productList.length + 2, // +header +footer
   itemBuilder: (context, index) {
     if (index == 0) return const SearchSection();
-    if (index == bengkelList.length + 1) return const LoadMoreButton();
-    return BengkelCard(bengkel: bengkelList[index - 1]);
+    if (index == productList.length + 1) return const LoadMoreButton();
+    return BengkelCard(bengkel: productList[index - 1]);
   },
 )
 
@@ -175,19 +175,19 @@ GridView.builder(
 
 ```dart
 // ❌ Tanpa caching — download ulang setiap kali widget rebuild
-Image.network('https://api.bengkelin.com/images/bengkel/1.jpg')
+Image.network('https://api.com/images/product/1.jpg')
 
 // ✅ Dengan caching — download sekali, simpan di disk
 // Tambah: flutter pub add cached_network_image
 import 'package:cached_network_image/cached_network_image.dart';
 
 CachedNetworkImage(
-  imageUrl: bengkel.image,
-  placeholder: (context, url) => const BengkelImageSkeleton(),
+  imageUrl: product.image,
+  placeholder: (context, url) => const ProductImageSkeleton(),
   errorWidget: (context, url, error) => const Icon(Icons.broken_image),
   fit: BoxFit.cover,
   // Opsional: atur cache duration
-  // cacheManager: CacheManager(Config('bengkelKey', stalePeriod: Duration(days: 7))),
+  // cacheManager: CacheManager(Config('productKey', stalePeriod: Duration(days: 7))),
 )
 
 // ✅ Untuk image yang sering dipakai (avatar, logo) — precache

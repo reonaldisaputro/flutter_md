@@ -68,7 +68,7 @@ class Session {
 // ❌ HARAM — API key hardcode di source code
 // Bisa di-decompile dari APK → key bocor ke publik
 const String geminiApiKey = 'AIzaSyBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'; // JANGAN
-const String baseUrl = 'https://api.bengkelin.com';                  // JANGAN
+const String baseUrl = 'https://api.com';                  // JANGAN
 
 // ❌ HARAM — hardcode di build config
 class Config {

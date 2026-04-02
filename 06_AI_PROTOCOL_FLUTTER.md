@@ -214,21 +214,21 @@ AI harus lakukan root cause analysis, bukan langsung patch:
 🔍 Root Cause Analysis
 
 Error: "setState() called after dispose()"
-File: lib/views/bengkel_detail_page.dart, sekitar baris 89
+File: lib/views/product_detail_page.dart, sekitar baris 89
 
-Penyebab: _loadBengkelDetail() melakukan await kemudian setState()
+Penyebab: _loadProductDetail() melakukan await kemudian setState()
 tanpa mengecek apakah widget masih mounted. Jika user navigate back
 sebelum response datang, widget sudah di-dispose tapi setState masih dipanggil.
 
 Fix yang diperlukan:
   Sebelum:
-    final resp = await _viewmodel.detailBengkel(bengkelId: widget.id);
-    setState(() { _bengkel = BengkelModel.fromJson(resp.data); });
+    final resp = await _viewmodel.detailProduct(productId: widget.id);
+    setState(() { _product = ProductModel.fromJson(resp.data); });
 
   Sesudah:
-    final resp = await _viewmodel.detailBengkel(bengkelId: widget.id);
+    final resp = await _viewmodel.detailProduct(productId: widget.id);
     if (!mounted) return; // ← tambahkan ini
-    setState(() { _bengkel = BengkelModel.fromJson(resp.data); });
+    setState(() { _product = ProductModel.fromJson(resp.data); });
 
 Side effect dari fix: Tidak ada, perubahan terisolasi.
 Invariant update: Menambahkan FLUTTER-1 ke checklist untuk file ini.
@@ -239,10 +239,10 @@ Invariant update: Menambahkan FLUTTER-1 ke checklist untuk file ini.
 ```
 ⚠️ Perubahan requirement terdeteksi
 
-Perubahan: Tambah field 'rating_average' ke BengkelModel
+Perubahan: Tambah field 'rating_average' ke ProductModel
 Impact Analysis:
-  - lib/model/bengkel_model.dart → tambah field + update fromJson + toJson
-  - lib/views/bengkel_detail_page.dart → tampilkan rating (jika belum ada)
+  - lib/model/product_model.dart → tambah field + update fromJson + toJson
+  - lib/views/product_detail_page.dart → tampilkan rating (jika belum ada)
   - lib/views/home_page.dart → mungkin tampilkan di card (perlu konfirmasi)
 
 Estimasi: 2-3 file perlu diupdate
@@ -260,10 +260,10 @@ Apakah lanjut?
 ```dart
 // ❌ HARAM — instantiate Dio langsung di ViewModel
 final dio = Dio();
-final response = await dio.get('$baseUrl/api/bengkel');
+final response = await dio.get('$baseUrl/api/product');
 
 // ✅ BENAR — lewat Network class
-final resp = await Network.getApi(Endpoint.bengkelUrl);
+final resp = await Network.getApi(Endpoint.productUrl);
 ```
 
 **ARCH-2 — Response selalu di-wrap dalam Resp**
@@ -283,26 +283,26 @@ Future<Resp> getData() async {
 **ARCH-3 — Endpoint selalu dari Endpoint class**
 ```dart
 // ❌ HARAM — hardcode URL di ViewModel
-final resp = await Network.getApi('/api/bengkel/list?keyword=$keyword');
+final resp = await Network.getApi('/api/product/list?keyword=$keyword');
 
 // ✅ BENAR — dari Endpoint class
-final resp = await Network.getApi('${Endpoint.listBengkelUrl}?keyword=$keyword');
+final resp = await Network.getApi('${Endpoint.listProductUrl}?keyword=$keyword');
 ```
 
 **ARCH-4 — ViewModel tidak akses UI atau Navigator**
 ```dart
 // ❌ HARAM — ViewModel tidak boleh tahu tentang UI
-class BengkelViewmodel {
-  Future<void> listBengkel() async {
-    final resp = await Network.getApi(Endpoint.listBengkelUrl);
+class ProductViewmodel {
+  Future<void> listProduct() async {
+    final resp = await Network.getApi(Endpoint.listProductUrl);
     Navigator.push(context, ...); // ← ViewModel tidak boleh navigasi
   }
 }
 
 // ✅ BENAR — ViewModel return data, View yang navigasi
-class BengkelViewmodel {
-  Future<Resp> listBengkel() async {
-    final resp = await Network.getApi(Endpoint.listBengkelUrl);
+class ProductViewmodel {
+  Future<Resp> listProduct() async {
+    final resp = await Network.getApi(Endpoint.listProductUrl);
     return Resp.fromJson(resp);
   }
 }
@@ -490,11 +490,11 @@ CachedNetworkImage(imageUrl: url)
 **PERF-3 — const untuk widget statis**
 ```dart
 // ❌ Rebuild padahal tidak perlu
-Text('Bengkelin')
+Text('Product')
 SizedBox(height: 16)
 
 // ✅ Skip rebuild
-const Text('Bengkelin')
+const Text('Product')
 const SizedBox(height: 16)
 ```
 

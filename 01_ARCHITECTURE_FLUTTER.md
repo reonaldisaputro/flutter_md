@@ -6,7 +6,7 @@
 
 ## Prinsip Utama
 
-**Separation of Concerns** — setiap file punya satu alasan untuk berubah. Kalau `bengkel_card.dart` berubah karena endpoint API berubah (bukan karena desain berubah), berarti ada yang salah secara arsitektur.
+**Separation of Concerns** — setiap file punya satu alasan untuk berubah. Kalau `product_card.dart` berubah karena endpoint API berubah (bukan karena desain berubah), berarti ada yang salah secara arsitektur.
 
 **Unidirectional Data Flow** — data hanya mengalir satu arah: dari sumber data ke UI. Jangan shortcut layer. Widget tidak boleh langsung panggil HTTP.
 
@@ -155,12 +155,12 @@ class ProductViewmodel {
     return Resp.fromJson(resp);
   }
 
-  Future<Resp> addToCart({required int productId, required int bengkelId}) async {
+  Future<Resp> addToCart({required int productId, required int productId}) async {
     final token = await Session().getUserToken();
     if (token == null) return Resp(code: 401, error: 'Unauthorized');
 
     final headers = {HttpHeaders.authorizationHeader: 'Bearer $token'};
-    final body = {'product_id': productId, 'quantity': 1, 'bengkel_id': bengkelId};
+    final body = {'product_id': productId, 'quantity': 1};
 
     final resp = await Network.postApiWithHeaders(Endpoint.cartAdd, body, headers);
     return Resp.fromJson(resp);
@@ -338,8 +338,8 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addItem({required int productId, required int bengkelId}) async {
-    await _viewmodel.addCart(productId: productId, bengkelId: bengkelId);
+  Future<void> addItem({required int productId, required int cartId}) async {
+    await _viewmodel.addCart(productId: productId, cartId: cartId);
     await fetchCart(); // re-fetch → cart count otomatis update di semua halaman
   }
 
@@ -365,7 +365,7 @@ class CartBadge extends StatelessWidget {
 ElevatedButton(
   onPressed: () => context.read<CartProvider>().addItem(
     productId: product.id,
-    bengkelId: product.bengkelId,
+    cartId: product.cartId,
   ),
   child: const Text('Tambah ke Keranjang'),
 )
@@ -395,149 +395,6 @@ class _ProductPageState extends State<ProductPage> {
 
 ---
 
-## C. Clean Architecture — Pattern untuk Enterprise / Long-term
-
-Gunakan ini ketika: project skala besar, tim > 5 orang, perlu unit test yang proper, atau domain logic kompleks.
-
-### Struktur Folder
-
-```
-lib/
-├── core/                        # Shared infrastructure
-│   ├── error/
-│   │   ├── exceptions.dart      # Custom exceptions (NetworkException, etc.)
-│   │   └── failures.dart        # Failure types untuk Either pattern
-│   ├── network/
-│   │   └── dio_client.dart      # Dio singleton + interceptors
-│   ├── storage/
-│   │   └── secure_storage.dart  # FlutterSecureStorage wrapper
-│   └── usecase/
-│       └── usecase.dart         # Abstract UseCase<Type, Params>
-│
-├── features/                    # Feature-first organization
-│   │
-│   ├── auth/
-│   │   ├── data/
-│   │   │   ├── datasources/
-│   │   │   │   └── auth_remote_datasource.dart    # raw API call
-│   │   │   ├── models/
-│   │   │   │   └── user_model.dart                # JSON parsing
-│   │   │   └── repositories/
-│   │   │       └── auth_repository_impl.dart      # implementasi contract
-│   │   ├── domain/
-│   │   │   ├── entities/
-│   │   │   │   └── user.dart                      # pure Dart, no JSON
-│   │   │   ├── repositories/
-│   │   │   │   └── auth_repository.dart           # abstract contract
-│   │   │   └── usecases/
-│   │   │       ├── login_usecase.dart
-│   │   │       └── logout_usecase.dart
-│   │   └── presentation/
-│   │       ├── bloc/                              # atau: provider/, cubit/
-│   │       │   ├── auth_bloc.dart
-│   │       │   ├── auth_event.dart
-│   │       │   └── auth_state.dart
-│   │       ├── pages/
-│   │       │   └── login_page.dart
-│   │       └── widgets/
-│   │           └── login_form.dart
-│   │
-│   └── product/
-│       ├── data/ ...
-│       ├── domain/ ...
-│       └── presentation/ ...
-│
-└── main.dart
-```
-
-### Dependency Rule (Tidak Boleh Dibalik)
-
-```
-Presentation → Domain ← Data
-                ↑
-        (domain tidak tahu presentation atau data)
-
-Artinya:
-  ✅ Presentation boleh depend ke Domain (UseCase, Entity)
-  ✅ Data boleh depend ke Domain (implement Repository interface)
-  ❌ Domain TIDAK BOLEH depend ke Presentation atau Data
-  ❌ Data TIDAK BOLEH depend ke Presentation
-```
-
-### Contoh Aliran Data Clean Arch
-
-```dart
-// 1. Domain Entity — pure Dart, no JSON, no Flutter
-class User {
-  final int id;
-  final String name;
-  final String email;
-  const User({required this.id, required this.name, required this.email});
-}
-
-// 2. Domain Repository (abstract contract)
-abstract class AuthRepository {
-  Future<Either<Failure, User>> login({required String email, required String password});
-}
-
-// 3. Domain UseCase
-class LoginUseCase implements UseCase<User, LoginParams> {
-  final AuthRepository _repository;
-  LoginUseCase(this._repository);
-
-  @override
-  Future<Either<Failure, User>> call(LoginParams params) {
-    return _repository.login(email: params.email, password: params.password);
-  }
-}
-
-// 4. Data Model (extends Entity, adds fromJson)
-class UserModel extends User {
-  const UserModel({required super.id, required super.name, required super.email});
-
-  factory UserModel.fromJson(Map<String, dynamic> json) {
-    return UserModel(
-      id:    json['id']    ?? 0,
-      name:  json['name']  ?? '',
-      email: json['email'] ?? '',
-    );
-  }
-}
-
-// 5. Data Repository Implementation
-class AuthRepositoryImpl implements AuthRepository {
-  final AuthRemoteDataSource _remote;
-  AuthRepositoryImpl(this._remote);
-
-  @override
-  Future<Either<Failure, User>> login({required String email, required String password}) async {
-    try {
-      final user = await _remote.login(email: email, password: password);
-      return Right(user); // ← success
-    } on NetworkException catch (e) {
-      return Left(NetworkFailure(e.message)); // ← failure
-    }
-  }
-}
-
-// 6. Presentation (BLoC/Cubit)
-class AuthCubit extends Cubit<AuthState> {
-  final LoginUseCase _loginUseCase;
-  AuthCubit(this._loginUseCase) : super(AuthInitial());
-
-  Future<void> login({required String email, required String password}) async {
-    emit(AuthLoading());
-    final result = await _loginUseCase(LoginParams(email: email, password: password));
-    result.fold(
-      (failure) => emit(AuthError(failure.message)),
-      (user)    => emit(AuthSuccess(user)),
-    );
-  }
-}
-```
-
----
-
 ## Aliran Data — Semua Pattern
 
 ### MVVM Manual
@@ -552,16 +409,6 @@ User Action → context.read<Provider>().method() → ViewModel.method() → Net
            ← notifyListeners()                  ← Resp              ← HTTP Response
 Widget rebuild otomatis di semua widget yang watch Provider ini
 ```
-
-### Clean Architecture
-```
-UI Action → Bloc/Cubit.event() → UseCase.call() → Repository.method()
-                                                 → RemoteDataSource.call()
-                                                 → HTTP Response
-         ← emit(State)         ← Either<F, T>   ← Model.fromJson()
-```
-
----
 
 ## Aturan Widget yang Berlaku di Semua Pattern
 
